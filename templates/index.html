@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PitWall AI – F1 Race Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Barlow+Condensed:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════ BACKGROUND ════════════════════════════════ -->
+  <div class="bg-scene">
+    <div class="bg-svg-track"></div>
+    <div class="bg-overlay"></div>
+    <div class="bg-scanlines"></div>
+    <div class="bg-grid"></div>
+  </div>
+
+  <!-- ═══════════════════════════ NAVBAR ═══════════════════════════════════ -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <div class="nav-logo">
+        <span class="logo-icon">◈</span>
+        <div class="logo-text">
+          <span class="logo-main">PITWALL</span>
+          <span class="logo-sub">AI</span>
+        </div>
+        <div class="logo-tagline">Formula 1 Race Analytics</div>
+      </div>
+    </div>
+    <div class="nav-center">
+      <div class="race-badge" id="race-badge">
+        <span class="badge-flag">⬛</span>
+        <span id="badge-race-name">SELECT A SESSION</span>
+        <span class="badge-dot demo-badge" id="demo-badge" style="display:none">DEMO</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <div class="nav-stat" id="nav-laps">
+        <span class="stat-label">LAPS</span>
+        <span class="stat-val" id="nav-laps-val">—</span>
+      </div>
+      <div class="nav-stat" id="nav-fastest">
+        <span class="stat-label">FASTEST LAP</span>
+        <span class="stat-val" id="nav-fl-val">—</span>
+      </div>
+      <div class="live-dot">
+        <span class="dot-pulse"></span>
+        <span class="dot-label">LIVE</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ═══════════════════════════ MAIN LAYOUT ═══════════════════════════════ -->
+  <div class="layout">
+
+    <!-- ───────────────── SIDEBAR ───────────────── -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span class="sh-icon">⚙</span>
+        <span class="sh-title">RACE ENGINEER</span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">SEASON</label>
+        <div class="select-wrap">
+          <select id="sel-year" class="styled-select">
+            {% for y in years %}
+            <option value="{{ y }}" {% if y == 2024 %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">GRAND PRIX</label>
+        <div class="select-wrap">
+          <select id="sel-gp" class="styled-select">
+            {% for gp in gp_list %}
+            <option value="{{ gp }}">{{ gp }}</option>
+            {% endfor %}
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">SESSION</label>
+        <div class="radio-group">
+          <label class="radio-btn active" id="rb-race">
+            <input type="radio" name="session" value="R" checked />
+            <span>RACE</span>
+          </label>
+          <label class="radio-btn" id="rb-quali">
+            <input type="radio" name="session" value="Q" />
+            <span>QUALI</span>
+          </label>
+        </div>
+      </div>
+
+      <button class="load-btn" id="load-btn">
+        <span class="btn-icon">⚡</span>
+        <span>LOAD SESSION</span>
+        <div class="btn-shine"></div>
+      </button>
+
+      <!-- Driver selector -->
+      <div class="form-group" id="driver-section" style="display:none">
+        <label class="form-label">DRIVERS</label>
+        <div id="driver-chips" class="driver-chips-wrap"></div>
+        <div class="chip-actions">
+          <button class="chip-action-btn" id="btn-all">ALL</button>
+          <button class="chip-action-btn" id="btn-none">NONE</button>
+        </div>
+      </div>
+
+      <!-- Best laps table -->
+      <div id="bestlap-section" style="display:none">
+        <div class="section-divider">
+          <span>BEST LAPS</span>
+        </div>
+        <table class="best-lap-table" id="best-lap-table"></table>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sf-line">🔴 FASTF1 DATA ENGINE</div>
+        <div class="sf-line">📡 AI COMMENTARY</div>
+        <div class="sf-line">🏎 PITWALL AI v2.0</div>
+      </div>
+    </aside>
+
+    <!-- ───────────────── DASHBOARD ───────────────── -->
+    <main class="dashboard">
+
+      <!-- LOADING OVERLAY -->
+      <div class="loading-overlay" id="loading-overlay" style="display:none">
+        <div class="loading-inner">
+          <div class="loader-track">
+            <div class="loader-car">◈</div>
+          </div>
+          <div class="loading-text">LOADING TELEMETRY</div>
+          <div class="loading-sub" id="loading-sub">Connecting to data feed...</div>
+        </div>
+      </div>
+
+      <!-- ── ROW 1: Lap Times ────────────────────────────── -->
+      <div class="panel panel-wide" id="panel-laptimes">
+        <div class="panel-header">
+          <div class="ph-left">
+            <div class="ph-accent"></div>
+            <div class="ph-title">LAP TIME ANALYTICS</div>
+          </div>
+          <div class="ph-right">
+            <button class="tab-btn active" data-chart="laptimes">TIMES</button>
+            <button class="tab-btn" data-chart="delta">DELTA</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="chart-laptimes-wrap" class="chart-wrap">
+            <canvas id="chart-laptimes"></canvas>
+          </div>
+          <div id="chart-delta-wrap" class="chart-wrap" style="display:none">
+            <div class="delta-controls">
+              <label class="form-label" style="display:inline">REF:</label>
+              <select id="delta-ref" class="styled-select inline-select"></select>
+            </div>
+            <canvas id="chart-delta"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ROW 2: Position + Tyre ──────────────────────── -->
+      <div class="panel-row">
+
+        <div class="panel panel-half" id="panel-positions">
+          <div class="panel-header">
+            <div class="ph-left">
+              <div class="ph-accent"></div>
+              <div class="ph-title">POSITION TIMELINE</div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="chart-wrap">
+              <canvas id="chart-positions"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel panel-half" id="panel-tyres">
+          <div class="panel-header">
+            <div class="ph-left">
+              <div class="ph-accent"></div>
+              <div class="ph-title">TYRE STRATEGY</div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="chart-wrap tyre-chart-wrap">
+              <canvas id="chart-tyres"></canvas>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── ROW 3: Commentary ───────────────────────────── -->
+      <div class="panel panel-wide" id="panel-commentary">
+        <div class="panel-header">
+          <div class="ph-left">
+            <div class="ph-accent"></div>
+            <div class="ph-title">AI RACE COMMENTARY</div>
+          </div>
+          <div class="ph-right">
+            <div class="filter-group" id="commentary-filters"></div>
+            <button class="icon-btn" id="btn-regen" title="Regenerate">↺</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="commentary-feed" class="commentary-feed">
+            <div class="empty-state">
+              <div class="es-icon">🏎</div>
+              <div class="es-title">AWAITING TELEMETRY</div>
+              <div class="es-sub">Select a race session and press LOAD SESSION</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>
